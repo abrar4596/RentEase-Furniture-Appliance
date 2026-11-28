@@ -9,6 +9,8 @@ import {
   PRODUCT_CATEGORIES,
   PRODUCT_CONDITIONS,
   PRODUCT_STATUSES,
+  FURNITURE_SUBCATEGORIES,
+  APPLIANCE_SUBCATEGORIES,
   USER_ROLES,
   VENDOR_STATUSES,
 } from '@rentease/shared';
@@ -18,53 +20,89 @@ async function seedDatabase(): Promise<void> {
 
   try {
     await connectDatabase();
-    logger.info('Database connected. Ready for phase seed data (cities, vendors, inventory).');
+    logger.info('Database connected. Ensuring requested demo seed data when enabled.');
 
     if (process.env.DEMO_SEED === 'true') {
       const password = process.env.DEMO_PASSWORD;
       if (!password) throw new Error('DEMO_PASSWORD is required when DEMO_SEED=true');
 
-      let city = await City.findOne({ name: 'Jaipur' });
-      if (!city) {
-        city = await City.create({
-          name: 'Jaipur',
-          state: 'Rajasthan',
-          pincodes: ['302001', '302002', '302017', '302020'],
-          isActive: true,
-        });
-      }
+      const jaipurPincodes = ['302001', '302002', '302017', '302020'];
+      const city = await City.findOneAndUpdate(
+        { name: 'Jaipur' },
+        {
+          $set: { state: 'Rajasthan', isActive: true },
+          $addToSet: { pincodes: { $each: jaipurPincodes } },
+        },
+        { upsert: true, new: true, runValidators: true, setDefaultsOnInsert: true }
+      );
 
-      let vendorUser = await User.findOne({ email: 'demo.vendor@rentease.test' });
-      if (!vendorUser) {
-        vendorUser = await User.create({
+      const demoUsers = [
+        {
           email: 'demo.vendor@rentease.test',
-          name: 'Demo Jaipur Rentals',
-          passwordHash: await bcrypt.hash(password, 12),
+          name: 'Aarav Sharma',
           phone: '9876543210',
           role: USER_ROLES.VENDOR,
-          status: 'active',
-          authProviders: [{ provider: 'local', providerId: 'demo.vendor@rentease.test' }],
-        });
+        },
+        {
+          email: 'riya.mehta@rentease.test',
+          name: 'Riya Mehta',
+          phone: '9000000011',
+          role: USER_ROLES.RENTER,
+        },
+        {
+          email: 'kabir.joshi@rentease.test',
+          name: 'Kabir Joshi',
+          phone: '9000000012',
+          role: USER_ROLES.RENTER,
+        },
+        {
+          email: 'ananya.rao@rentease.test',
+          name: 'Ananya Rao',
+          phone: '9000000013',
+          role: USER_ROLES.RENTER,
+        },
+      ] as const;
+      const passwordHash = await bcrypt.hash(password, 12);
+
+      for (const user of demoUsers) {
+        await User.findOneAndUpdate(
+          { email: user.email },
+          {
+            $set: {
+              ...user,
+              passwordHash,
+              status: 'active',
+              authProviders: [{ provider: 'local', providerId: user.email }],
+            },
+          },
+          { upsert: true, new: true, runValidators: true, setDefaultsOnInsert: true }
+        );
       }
 
-      let vendor = await VendorProfile.findOne({ userId: vendorUser._id });
-      if (!vendor) {
-        vendor = await VendorProfile.create({
-          userId: vendorUser._id,
-          businessName: 'Demo Jaipur Rentals',
-          contactPhone: '9876543210',
-          cityId: city._id,
-          servicePincodes: city.pincodes,
-          verificationStatus: VENDOR_STATUSES.APPROVED,
-        });
-      }
+      const vendorUser = await User.findOne({ email: 'demo.vendor@rentease.test' });
+      if (!vendorUser) throw new Error('Failed to ensure the demo vendor user exists');
+
+      const vendor = await VendorProfile.findOneAndUpdate(
+        { userId: vendorUser._id },
+        {
+          $set: {
+            businessName: 'Demo Jaipur Rentals',
+            contactPhone: '9876543210',
+            cityId: city._id,
+            servicePincodes: city.pincodes,
+            verificationStatus: VENDOR_STATUSES.APPROVED,
+          },
+        },
+        { upsert: true, new: true, runValidators: true, setDefaultsOnInsert: true }
+      );
 
       const demoProducts = [
         {
           title: 'Compact Study Table',
-          subcategory: 'study-table',
+          subcategory: FURNITURE_SUBCATEGORIES[2],
           category: PRODUCT_CATEGORIES.FURNITURE,
           description: 'A compact study table suitable for student and work-from-home rooms.',
+          specs: { brand: 'Demo', material: 'Engineered wood', dimensions: '90 x 50 cm' },
           stockCount: 3,
           securityDepositPaise: 200000,
           tenureTiers: [
@@ -76,9 +114,10 @@ async function seedDatabase(): Promise<void> {
         },
         {
           title: 'Single Door Refrigerator',
-          subcategory: 'refrigerator',
+          subcategory: APPLIANCE_SUBCATEGORIES[0],
           category: PRODUCT_CATEGORIES.APPLIANCES,
           description: 'A 190 litre single-door refrigerator for a small household.',
+          specs: { brand: 'Demo', capacity: '190 L', energyRating: '3 star' },
           stockCount: 2,
           securityDepositPaise: 300000,
           tenureTiers: [
@@ -88,33 +127,118 @@ async function seedDatabase(): Promise<void> {
             { tenureMonths: 12, monthlyRentPaise: 110000 },
           ],
         },
+        {
+          title: 'Queen Bed with Mattress',
+          subcategory: FURNITURE_SUBCATEGORIES[0],
+          category: PRODUCT_CATEGORIES.FURNITURE,
+          description: 'A sturdy queen-size bed frame with a comfortable foam mattress.',
+          specs: { brand: 'Demo', size: 'Queen', material: 'Solid wood' },
+          stockCount: 2,
+          securityDepositPaise: 400000,
+          tenureTiers: [
+            { tenureMonths: 1, monthlyRentPaise: 180000 },
+            { tenureMonths: 3, monthlyRentPaise: 170000 },
+            { tenureMonths: 6, monthlyRentPaise: 160000 },
+            { tenureMonths: 12, monthlyRentPaise: 150000 },
+          ],
+        },
+        {
+          title: 'Three-Seater Fabric Sofa',
+          subcategory: FURNITURE_SUBCATEGORIES[1],
+          category: PRODUCT_CATEGORIES.FURNITURE,
+          description: 'A comfortable three-seater sofa in a neutral, easy-to-match fabric.',
+          specs: { brand: 'Demo', seating: '3 seater', upholstery: 'Polyester fabric' },
+          stockCount: 2,
+          securityDepositPaise: 350000,
+          tenureTiers: [
+            { tenureMonths: 1, monthlyRentPaise: 200000 },
+            { tenureMonths: 3, monthlyRentPaise: 190000 },
+            { tenureMonths: 6, monthlyRentPaise: 180000 },
+            { tenureMonths: 12, monthlyRentPaise: 170000 },
+          ],
+        },
+        {
+          title: 'Front-Load Washing Machine',
+          subcategory: APPLIANCE_SUBCATEGORIES[1],
+          category: PRODUCT_CATEGORIES.APPLIANCES,
+          description: 'A 7 kg front-load washing machine suited to a small family.',
+          specs: { brand: 'Demo', capacity: '7 kg', type: 'Front load' },
+          stockCount: 2,
+          securityDepositPaise: 400000,
+          tenureTiers: [
+            { tenureMonths: 1, monthlyRentPaise: 240000 },
+            { tenureMonths: 3, monthlyRentPaise: 230000 },
+            { tenureMonths: 6, monthlyRentPaise: 220000 },
+            { tenureMonths: 12, monthlyRentPaise: 210000 },
+          ],
+        },
+        {
+          title: '43-Inch Smart LED TV',
+          subcategory: APPLIANCE_SUBCATEGORIES[3],
+          category: PRODUCT_CATEGORIES.APPLIANCES,
+          description: 'A 43-inch smart television with streaming apps and Full HD picture.',
+          specs: { brand: 'Demo', screenSize: '43 inch', resolution: 'Full HD' },
+          stockCount: 3,
+          securityDepositPaise: 300000,
+          tenureTiers: [
+            { tenureMonths: 1, monthlyRentPaise: 180000 },
+            { tenureMonths: 3, monthlyRentPaise: 170000 },
+            { tenureMonths: 6, monthlyRentPaise: 160000 },
+            { tenureMonths: 12, monthlyRentPaise: 150000 },
+          ],
+        },
+        {
+          title: 'Two-Door Wardrobe',
+          subcategory: FURNITURE_SUBCATEGORIES[3],
+          category: PRODUCT_CATEGORIES.FURNITURE,
+          description: 'A practical two-door wardrobe with hanging and shelf storage.',
+          specs: { brand: 'Demo', doors: '2', material: 'Engineered wood' },
+          stockCount: 3,
+          securityDepositPaise: 0,
+          tenureTiers: [
+            { tenureMonths: 1, monthlyRentPaise: 120000 },
+            { tenureMonths: 3, monthlyRentPaise: 110000 },
+            { tenureMonths: 6, monthlyRentPaise: 100000 },
+            { tenureMonths: 12, monthlyRentPaise: 90000 },
+          ],
+        },
       ];
 
       for (const product of demoProducts) {
-        const existing = await Product.findOne({ vendorId: vendor._id, title: product.title });
-        if (!existing) {
-          await Product.create({
-            ...product,
-            vendorId: vendor._id,
-            cityId: city._id,
-            specs: { brand: 'Demo', condition: 'Like new' },
-            images: [
-              {
-                publicId: `demo/${product.subcategory}`,
-                url: 'https://res.cloudinary.com/demo/image/upload/sample.jpg',
-                thumbnailUrl:
-                  'https://res.cloudinary.com/demo/image/upload/c_thumb,w_200,h_200/sample.jpg',
-              },
-            ],
-            condition: PRODUCT_CONDITIONS.LIKE_NEW,
-            deliveryLeadTimeHours: 48,
-            status: PRODUCT_STATUSES.ACTIVE,
-          });
-        }
+        await Product.findOneAndUpdate(
+          { vendorId: vendor._id, title: product.title },
+          {
+            $set: {
+              ...product,
+              vendorId: vendor._id,
+              cityId: city._id,
+              images: [
+                {
+                  publicId: `demo/${product.subcategory}`,
+                  url: 'https://res.cloudinary.com/demo/image/upload/sample.jpg',
+                  thumbnailUrl:
+                    'https://res.cloudinary.com/demo/image/upload/c_thumb,w_200,h_200/sample.jpg',
+                },
+              ],
+              condition: PRODUCT_CONDITIONS.LIKE_NEW,
+              startingRentPaise: Math.min(
+                ...product.tenureTiers.map((tier) => tier.monthlyRentPaise)
+              ),
+              deliveryLeadTimeHours: 48,
+              status: PRODUCT_STATUSES.ACTIVE,
+            },
+          },
+          { upsert: true, new: true, runValidators: true, setDefaultsOnInsert: true }
+        );
       }
       logger.info(
-        { city: city.name, vendor: vendor.businessName },
-        'Seeded realistic Jaipur demo data'
+        {
+          city: city.name,
+          vendor: vendor.businessName,
+          users: demoUsers.length,
+          products: demoProducts.length,
+        },
+        'Ensured realistic Jaipur demo data'
       );
     } else {
       logger.info(
@@ -122,7 +246,7 @@ async function seedDatabase(): Promise<void> {
       );
     }
 
-    logger.info('Seed placeholder completed successfully.');
+    logger.info('Seed script completed successfully.');
   } catch (error) {
     logger.error({ err: error }, 'Error occurred during database seeding');
     process.exit(1);

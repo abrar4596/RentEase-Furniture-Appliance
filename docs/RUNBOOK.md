@@ -34,6 +34,20 @@ Use Razorpay **test mode** credentials to exercise the full checkout, settlement
 
 Use MongoDB Atlas continuous backups and run a restore test before launch.
 
+## Local Demo Data
+
+The API seed script creates four demo accounts, an approved Jaipur vendor, and seven active catalog items. It is safe to rerun: users are upserted by email, the city by name, the vendor profile by user ID, and products by vendor and title.
+
+Run only against a local or disposable development database. The four accounts use the password supplied through `DEMO_PASSWORD`; do not use production credentials or enable demo seeding in production.
+
+```powershell
+$env:DEMO_SEED = 'true'
+$env:DEMO_PASSWORD = '<local-only demo password>'
+npm run seed --workspace=@rentease/api
+```
+
+Demo account emails use the reserved `.test` domain (`demo.vendor@rentease.test`, `riya.mehta@rentease.test`, `kabir.joshi@rentease.test`, and `ananya.rao@rentease.test`).
+
 ## Render Deployment
 
 Set the API service's root directory to the repository root so npm can access the root lockfile and workspaces.
