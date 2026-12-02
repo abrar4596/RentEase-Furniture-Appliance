@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { VENDOR_STATUSES } from '../constants/categories.js';
+import { normalizeIndianPhoneNumber } from '../utils/phone.js';
 
 /**
  * 6-digit Indian PIN code validation regex
@@ -10,7 +11,8 @@ export const createVendorProfileSchema = z.object({
   businessName: z.string().trim().min(3, 'Business name must be at least 3 characters').max(150),
   contactPhone: z
     .string()
-    .regex(/^[6-9]\d{9}$/, 'Please enter a valid 10-digit Indian phone number'),
+    .transform(normalizeIndianPhoneNumber)
+    .pipe(z.string().regex(/^[6-9]\d{9}$/, 'Please enter a valid 10-digit Indian phone number')),
   cityId: z.string().min(1, 'City selection is required'),
   servicePincodes: z
     .array(pincodeSchema)

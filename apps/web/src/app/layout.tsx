@@ -32,7 +32,11 @@ export const viewport: Viewport = {
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="en" className="h-full">
-      <body className="flex min-h-screen flex-col font-sans antialiased text-gray-900 bg-slate-50">
+      {/* Browser extensions such as Grammarly may inject body attributes before hydration. */}
+      <body
+        suppressHydrationWarning
+        className="flex min-h-screen flex-col font-sans antialiased text-gray-900 bg-slate-50"
+      >
         <ToastProvider>
           <AuthProvider>
             {/* Header Navigation Shell */}

@@ -9,6 +9,7 @@ import {
   PRODUCT_STATUSES,
   VENDOR_STATUSES,
 } from '@rentease/shared';
+import type { ICity } from '@rentease/shared';
 import { createApp } from '../src/app.js';
 import { User } from '../src/models/user.model.js';
 import { City } from '../src/models/city.model.js';
@@ -92,13 +93,21 @@ describe('Phase 2: Vendor Onboarding & Inventory Management Integration Tests', 
   });
 
   describe('City & Service Zone API', () => {
-    it('GET /api/v1/cities returns active pilot cities', async () => {
+    it('GET /api/v1/cities returns the Indian city directory', async () => {
       const res = await request(app).get('/api/v1/cities');
 
       expect(res.status).toBe(200);
       expect(res.body.success).toBe(true);
-      expect(res.body.data.cities.length).toBeGreaterThanOrEqual(4);
-      expect(res.body.data.cities.some((c: any) => c.name === 'Jaipur')).toBe(true);
+      const cities = res.body.data.cities as ICity[];
+      expect(cities.length).toBeGreaterThan(150);
+      expect(cities.some((city) => city.name === 'Jaipur')).toBe(true);
+      expect(cities).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({ name: 'Rewa', state: 'Madhya Pradesh' }),
+          expect.objectContaining({ name: 'Satna', state: 'Madhya Pradesh' }),
+          expect.objectContaining({ name: 'Jabalpur', state: 'Madhya Pradesh' }),
+        ])
+      );
     });
 
     it('GET /api/v1/cities/:id returns specific city and its serviced pincodes', async () => {
@@ -128,6 +137,25 @@ describe('Phase 2: Vendor Onboarding & Inventory Management Integration Tests', 
       expect(res.body.data.profile.businessName).toBe('Royal Furniture Jaipur');
 
       vendor1ProfileId = res.body.data.profile.id;
+    });
+
+    it('creates a vendor profile for a city outside the original pilot set', async () => {
+      const rewa = await City.findOne({ name: 'Rewa' });
+      expect(rewa).not.toBeNull();
+
+      const res = await request(app)
+        .post('/api/v1/vendors/profile')
+        .set('Authorization', `Bearer ${vendor1Token}`)
+        .send({
+          businessName: 'Rewa Home Rentals',
+          contactPhone: '9829012345',
+          cityId: rewa!._id.toString(),
+          servicePincodes: ['486001'],
+        });
+
+      expect(res.status).toBe(201);
+      expect(res.body.data.profile.cityName).toBe('Rewa');
+      expect(res.body.data.profile.servicePincodes).toEqual(['486001']);
     });
 
     it('rejects vendor profile creation with pincodes not in selected city', async () => {

@@ -16,14 +16,16 @@ import {
 } from '../../components/ui';
 import { useAuth, getRoleRedirectPath } from '../../context/AuthContext';
 import { Lock, Mail, User as UserIcon, Phone, Store, UserCheck } from 'lucide-react';
-import { USER_ROLES, UserRole } from '@rentease/shared';
+import { USER_ROLES, normalizeIndianPhoneNumber } from '@rentease/shared';
+import type { RegisterInput } from '@rentease/shared';
+import { getApiErrorMessage } from '../../lib/api-error';
 
 export default function RegisterPage() {
   const router = useRouter();
   const { register } = useAuth();
   const { success, error: toastError } = useToast();
 
-  const [role, setRole] = useState<UserRole>(USER_ROLES.RENTER);
+  const [role, setRole] = useState<RegisterInput['role']>(USER_ROLES.RENTER);
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [phone, setPhone] = useState('');
@@ -37,13 +39,14 @@ export default function RegisterPage() {
     setIsLoading(true);
 
     try {
-      const createdUser = await register({
-        name,
-        email,
-        phone: phone || undefined,
+      const input: RegisterInput = {
+        name: name.trim(),
+        email: email.trim(),
+        phone: normalizeIndianPhoneNumber(phone.trim()) || undefined,
         password,
-        role: role as typeof USER_ROLES.RENTER | typeof USER_ROLES.VENDOR,
-      });
+        role,
+      };
+      const createdUser = await register(input);
 
       success(
         role === USER_ROLES.VENDOR
@@ -53,7 +56,7 @@ export default function RegisterPage() {
       );
       router.push(getRoleRedirectPath(createdUser.role));
     } catch (err: unknown) {
-      const message = err instanceof Error ? err.message : 'Registration failed';
+      const message = getApiErrorMessage(err, 'Registration failed');
       setErrorMsg(message);
       toastError(message);
     } finally {

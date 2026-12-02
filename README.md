@@ -73,11 +73,41 @@ Routes → Middleware (Auth/RBAC/Validation) → Controllers → Services → Re
    ```
 
 3. Configure environment variables:
-   ```bash
-   cp .env.example apps/api/.env
-   cp .env.example apps/web/.env.local
+   ```powershell
+   Copy-Item .env.example apps/api/.env
+   Copy-Item .env.example apps/web/.env.local
    ```
-   _Edit the `.env` files with your local MongoDB URI and development keys._
+   _Edit local environment files with your development settings. Do not commit `.env` files or real credentials._
+
+### Start MongoDB for Local Development
+
+The default API URI, `mongodb://127.0.0.1:27017/rentease_dev`, requires a MongoDB server listening locally; setting the URI alone does not install or start MongoDB.
+
+- **MongoDB Community Server on Windows:** check the service with `Get-Service MongoDB`. If it is installed but stopped, start an elevated PowerShell and run `Start-Service MongoDB`.
+- **Docker Desktop:** start Docker Desktop, then create a persistent local development database:
+  ```powershell
+  docker volume create rentease-mongo-data
+  docker run --name rentease-mongo --publish 127.0.0.1:27017:27017 --volume rentease-mongo-data:/data/db --detach mongo:8
+  ```
+  On later runs, use `docker start rentease-mongo`.
+- **MongoDB Atlas:** set `MONGODB_URI` to the Atlas `mongodb+srv://` URI in the repository-root `.env`. The API loads that file before `apps/api/.env`, so a root value takes precedence. Configure Atlas network access for your development machine and keep credentials out of tracked example files.
+
+Verify local connectivity before registering:
+
+```powershell
+Test-NetConnection 127.0.0.1 -Port 27017
+curl.exe -i http://localhost:5000/health
+```
+
+The TCP check must succeed and the health response must report `"db":"connected"` before database-backed registration requests can succeed.
+
+The API initializes its bundled Indian city directory after connecting to MongoDB. To seed or refresh it manually, run:
+
+```powershell
+npm run seed:cities --workspace=@rentease/api
+```
+
+Vendor registration searches this local directory by city and state; it does not depend on an external city-data service.
 
 ---
 
@@ -128,14 +158,14 @@ Run scripts from the monorepo root:
 
 ### Vendor Onboarding & Verification (Phase 2)
 
-| Method  | Endpoint                           | Auth   | Description                                           | Body / Payload                                            |
-| :------ | :--------------------------------- | :----- | :---------------------------------------------------- | :-------------------------------------------------------- |
-| `GET`   | `/api/v1/vendors/me`               | Vendor | Get authenticated vendor's store profile and status   | Header: `Authorization: Bearer <token>`                   |
-| `POST`  | `/api/v1/vendors/profile`          | Vendor | Register initial store profile, city, and pincodes    | `{ businessName, contactPhone, cityId, servicePincodes }` |
-| `PATCH` | `/api/v1/vendors/profile`          | Vendor | Update store contact details or service pincodes      | `{ businessName?, contactPhone?, servicePincodes? }`      |
-| `GET`   | `/api/v1/vendors/admin/all`        | Admin  | List all vendor registrations for verification review | Header: `Authorization: Bearer <admin_token>`             |
-| `PATCH` | `/api/v1/vendors/admin/:id/verify` | Admin  | Approve or reject vendor store verification           | `{ status: "APPROVED" \| "REJECTED", rejectionReason? }`  |
-| `PATCH` | `/api/v1/vendors/admin/:id/commission` | Admin | Set a vendor-specific commission override (0-100 percent) | `{ commissionPercent: number }` |
+| Method  | Endpoint                               | Auth   | Description                                               | Body / Payload                                            |
+| :------ | :------------------------------------- | :----- | :-------------------------------------------------------- | :-------------------------------------------------------- |
+| `GET`   | `/api/v1/vendors/me`                   | Vendor | Get authenticated vendor's store profile and status       | Header: `Authorization: Bearer <token>`                   |
+| `POST`  | `/api/v1/vendors/profile`              | Vendor | Register initial store profile, city, and pincodes        | `{ businessName, contactPhone, cityId, servicePincodes }` |
+| `PATCH` | `/api/v1/vendors/profile`              | Vendor | Update store contact details or service pincodes          | `{ businessName?, contactPhone?, servicePincodes? }`      |
+| `GET`   | `/api/v1/vendors/admin/all`            | Admin  | List all vendor registrations for verification review     | Header: `Authorization: Bearer <admin_token>`             |
+| `PATCH` | `/api/v1/vendors/admin/:id/verify`     | Admin  | Approve or reject vendor store verification               | `{ status: "APPROVED" \| "REJECTED", rejectionReason? }`  |
+| `PATCH` | `/api/v1/vendors/admin/:id/commission` | Admin  | Set a vendor-specific commission override (0-100 percent) | `{ commissionPercent: number }`                           |
 
 ### Inventory & Product Management (Phase 2)
 

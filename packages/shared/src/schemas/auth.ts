@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { USER_ROLES } from '../constants/roles.js';
+import { normalizeIndianPhoneNumber } from '../utils/phone.js';
 
 /**
  * Password validation rule:
@@ -21,7 +22,12 @@ export const passwordSchema = z
  */
 export const phoneSchema = z
   .string()
-  .regex(/^[6-9]\d{9}$/, 'Please enter a valid 10-digit Indian mobile number')
+  .transform(normalizeIndianPhoneNumber)
+  .pipe(
+    z
+      .string()
+      .regex(/^[6-9]\d{9}$/, 'Please enter a valid 10-digit Indian mobile number')
+  )
   .optional()
   .or(z.literal(''));
 

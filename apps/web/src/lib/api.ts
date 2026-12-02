@@ -1,6 +1,25 @@
 import type { ICity, IPublicProduct } from '@rentease/shared';
 
-export const API_BASE = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000/api/v1';
+const DEFAULT_API_BASE = 'http://localhost:5000/api/v1';
+const configuredApiBase = process.env.NEXT_PUBLIC_API_URL;
+export const API_BASE = (
+  (configuredApiBase ? configuredApiBase.trim() : '') || DEFAULT_API_BASE
+).replace(/\/+$/, '');
+
+export async function fetchApi(path: string, init?: RequestInit): Promise<Response> {
+  const normalizedPath = path.startsWith('/') ? path : `/${path}`;
+  try {
+    return await fetch(`${API_BASE}${normalizedPath}`, init);
+  } catch (error: unknown) {
+    if (error instanceof TypeError) {
+      throw new Error(
+        `Cannot reach the RentEase API at ${API_BASE}. Check that the API is running, MongoDB is connected, and CORS_ORIGIN allows this web app's origin.`
+      );
+    }
+
+    throw error;
+  }
+}
 
 export interface CatalogPagination {
   page: number;

@@ -5,9 +5,9 @@ import { logger } from '../utils/logger.js';
 async function seed() {
   try {
     await connectDatabase();
-    logger.info('Connected to MongoDB. Seeding Tier-2 and Tier-3 pilot cities...');
+    logger.info('Connected to MongoDB. Seeding the Indian city directory...');
     await cityService.seedCities();
-    logger.info('✔ Pilot cities seeded successfully (Jaipur, Indore, Lucknow, Coimbatore).');
+    logger.info('✔ Indian city directory seeded successfully.');
   } catch (error) {
     logger.error({ err: error }, 'Error seeding cities');
     process.exit(1);

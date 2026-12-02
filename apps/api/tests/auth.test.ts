@@ -78,11 +78,15 @@ describe('Phase 1: Authentication & RBAC Integration Tests', () => {
         email: 'vendor@example.com',
         password: 'Password@123',
         name: 'Jaipur Furniture Hub',
+        phone: ' 98765-43210 ',
         role: USER_ROLES.VENDOR,
       });
 
       expect(res.status).toBe(201);
-      expect(res.body.data.user.role).toBe(USER_ROLES.VENDOR);
+      expect(res.body.data.user).toMatchObject({
+        role: USER_ROLES.VENDOR,
+        phone: '9876543210',
+      });
     });
 
     it('strictly forbids public registration with admin role', async () => {
@@ -96,6 +100,36 @@ describe('Phase 1: Authentication & RBAC Integration Tests', () => {
       expect(res.status).toBe(400); // Caught by Zod validator
       expect(res.body.success).toBe(false);
       expect(res.body.error.code).toBe('VALIDATION_ERROR');
+      expect(res.body.error.details).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({ path: 'role', message: expect.any(String) }),
+        ])
+      );
+    });
+
+    it('returns structured field details for invalid vendor phone and password', async () => {
+      const res = await request(app).post('/api/v1/auth/register').send({
+        email: 'invalid-vendor@example.com',
+        password: 'weak',
+        name: 'Invalid Vendor',
+        phone: '1234567890',
+        role: USER_ROLES.VENDOR,
+      });
+
+      expect(res.status).toBe(400);
+      expect(res.body.error.message).toBe('Request validation failed');
+      expect(res.body.error.details).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({
+            path: 'phone',
+            message: 'Please enter a valid 10-digit Indian mobile number',
+          }),
+          expect.objectContaining({
+            path: 'password',
+            message: 'Password must be at least 8 characters long',
+          }),
+        ])
+      );
     });
 
     it('rejects registration with weak password or invalid email', async () => {

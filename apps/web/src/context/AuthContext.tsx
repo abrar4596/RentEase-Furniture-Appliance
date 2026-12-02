@@ -2,6 +2,8 @@
 
 import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
 import { IUser, LoginInput, RegisterInput, USER_ROLES, UserRole } from '@rentease/shared';
+import { getApiErrorMessage } from '../lib/api-error';
+import { fetchApi } from '../lib/api';
 
 export function getRoleRedirectPath(role: UserRole): string {
   switch (role) {
@@ -28,8 +30,6 @@ interface AuthContextValue {
 
 const AuthContext = createContext<AuthContextValue | null>(null);
 
-const API_BASE = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000/api/v1';
-
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<IUser | null>(null);
   const [accessToken, setAccessToken] = useState<string | null>(null);
@@ -37,7 +37,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const refreshSession = useCallback(async (): Promise<boolean> => {
     try {
-      const res = await fetch(`${API_BASE}/auth/refresh`, {
+      const res = await fetchApi('/auth/refresh', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         credentials: 'include',
@@ -91,7 +91,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, [accessToken, refreshSession]);
 
   const login = async (input: LoginInput): Promise<IUser> => {
-    const res = await fetch(`${API_BASE}/auth/login`, {
+    const res = await fetchApi('/auth/login', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       credentials: 'include',
@@ -109,7 +109,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   };
 
   const register = async (input: RegisterInput): Promise<IUser> => {
-    const res = await fetch(`${API_BASE}/auth/register`, {
+    const res = await fetchApi('/auth/register', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       credentials: 'include',
@@ -118,7 +118,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
     const data = await res.json();
     if (!res.ok || !data.success) {
-      throw new Error(data.error?.message || 'Registration failed.');
+      throw new Error(getApiErrorMessage(data, 'Registration failed.'));
     }
 
     setUser(data.data.user);
@@ -127,7 +127,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   };
 
   const googleLogin = async (credential: string): Promise<IUser> => {
-    const res = await fetch(`${API_BASE}/auth/google`, {
+    const res = await fetchApi('/auth/google', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       credentials: 'include',
@@ -146,7 +146,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const logout = async (): Promise<void> => {
     try {
-      await fetch(`${API_BASE}/auth/logout`, {
+      await fetchApi('/auth/logout', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -163,7 +163,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const logoutAll = async (): Promise<void> => {
     try {
       if (accessToken) {
-        await fetch(`${API_BASE}/auth/logout-all`, {
+        await fetchApi('/auth/logout-all', {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',

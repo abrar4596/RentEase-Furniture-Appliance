@@ -1,36 +1,9 @@
 import mongoose from 'mongoose';
-import { CreateWaitlistEntryInput, IWaitlistEntry } from '@rentease/shared';
+import { CreateWaitlistEntryInput, IWaitlistEntry, INDIAN_CITY_DIRECTORY } from '@rentease/shared';
 import { City, ICityDocument } from '../models/city.model.js';
 import { WaitlistEntry, formatWaitlistEntry } from '../models/waitlist.model.js';
 import { NotFoundError } from '../middleware/error-handler.js';
 import { logger } from '../utils/logger.js';
-
-export const INITIAL_PILOT_CITIES = [
-  {
-    name: 'Jaipur',
-    state: 'Rajasthan',
-    pincodes: ['302001', '302002', '302003', '302004', '302017', '302020', '302021', '302033'],
-    isActive: true,
-  },
-  {
-    name: 'Indore',
-    state: 'Madhya Pradesh',
-    pincodes: ['452001', '452002', '452003', '452010', '452011', '452016', '452020'],
-    isActive: true,
-  },
-  {
-    name: 'Lucknow',
-    state: 'Uttar Pradesh',
-    pincodes: ['226001', '226002', '226010', '226012', '226016', '226024', '226028'],
-    isActive: true,
-  },
-  {
-    name: 'Coimbatore',
-    state: 'Tamil Nadu',
-    pincodes: ['641001', '641002', '641004', '641012', '641018', '641044', '641045'],
-    isActive: true,
-  },
-];
 
 export class CityService {
   public async listCities(activeOnly = true): Promise<ICityDocument[]> {
@@ -106,13 +79,27 @@ export class CityService {
   }
 
   public async seedCities(): Promise<void> {
-    for (const cityData of INITIAL_PILOT_CITIES) {
-      const existing = await City.findOne({ name: cityData.name });
-      if (!existing) {
-        await City.create(cityData);
-        logger.info({ city: cityData.name }, 'Seeded pilot city');
-      }
-    }
+    const result = await City.bulkWrite(
+      INDIAN_CITY_DIRECTORY.map(({ name, state, pincodes }) => ({
+        updateOne: {
+          filter: { name },
+          update: {
+            $setOnInsert: {
+              name,
+              state,
+              pincodes: [...pincodes],
+              isActive: true,
+            },
+          },
+          upsert: true,
+        },
+      }))
+    );
+
+    logger.info(
+      { insertedCount: result.upsertedCount, directorySize: INDIAN_CITY_DIRECTORY.length },
+      'Ensured Indian city directory is available'
+    );
   }
 }
 

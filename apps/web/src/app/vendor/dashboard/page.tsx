@@ -5,6 +5,7 @@ import Image from 'next/image';
 import { useAuth } from '../../../context/AuthContext';
 import { ProtectedRoute } from '../../../components/auth/ProtectedRoute';
 import { ProductModal } from '../../../components/vendor/ProductModal';
+import { CityCombobox } from '../../../components/vendor/CityCombobox';
 import { Button } from '../../../components/ui/Button';
 import { Input } from '../../../components/ui/Input';
 import {
@@ -25,7 +26,12 @@ import {
   ProductStatus,
   formatINR,
   IVendorLedgerEntry,
+  normalizeIndianPhoneNumber,
+  USER_ROLES,
 } from '@rentease/shared';
+import type { CreateVendorProfileInput } from '@rentease/shared';
+import { getApiErrorMessage } from '../../../lib/api-error';
+import { fetchApi } from '../../../lib/api';
 import {
   Store,
   Plus,
@@ -45,11 +51,38 @@ import {
   Truck,
 } from 'lucide-react';
 
-const API_BASE = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000/api/v1';
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null;
+}
+
+function isCity(value: unknown): value is ICity {
+  return (
+    isRecord(value) &&
+    typeof value.id === 'string' &&
+    typeof value.name === 'string' &&
+    typeof value.state === 'string' &&
+    Array.isArray(value.pincodes) &&
+    value.pincodes.every((pincode) => typeof pincode === 'string') &&
+    typeof value.isActive === 'boolean'
+  );
+}
+
+function parseCityList(payload: unknown): ICity[] {
+  if (
+    !isRecord(payload) ||
+    payload.success !== true ||
+    !isRecord(payload.data) ||
+    !Array.isArray(payload.data.cities) ||
+    !payload.data.cities.every(isCity)
+  ) {
+    throw new Error('The city service returned an invalid response.');
+  }
+  return payload.data.cities;
+}
 
 export default function VendorDashboardPage() {
   return (
-    <ProtectedRoute allowedRoles={['vendor']}>
+    <ProtectedRoute allowedRoles={[USER_ROLES.VENDOR]}>
       <VendorDashboardContent />
     </ProtectedRoute>
   );
@@ -62,6 +95,8 @@ function VendorDashboardContent() {
   const [isLoadingProfile, setIsLoadingProfile] = useState(true);
   const [vendorProfile, setVendorProfile] = useState<IVendorProfile | null>(null);
   const [cities, setCities] = useState<ICity[]>([]);
+  const [isLoadingCities, setIsLoadingCities] = useState(true);
+  const [cityLoadError, setCityLoadError] = useState('');
 
   // Onboarding Form State
   const [onboardingBusinessName, setOnboardingBusinessName] = useState('');
@@ -95,9 +130,7 @@ function VendorDashboardContent() {
   const getDeliverySla = (order: IOrder): { label: string; breached: boolean } => {
     if (!order.kycApprovedAt) return { label: 'Awaiting KYC approval', breached: false };
     const start = new Date(order.kycApprovedAt).getTime();
-    const end = order.deliveredAt
-      ? new Date(order.deliveredAt).getTime()
-      : slaNow || start;
+    const end = order.deliveredAt ? new Date(order.deliveredAt).getTime() : slaNow || start;
     const elapsedHours = Math.max(0, Math.floor((end - start) / (60 * 60 * 1000)));
     if (elapsedHours <= 48) {
       return { label: `${elapsedHours}h / 48h`, breached: false };
@@ -107,26 +140,42 @@ function VendorDashboardContent() {
 
   // Fetch Cities
   const fetchCities = useCallback(async () => {
+    setIsLoadingCities(true);
+    setCityLoadError('');
     try {
-      const res = await fetch(`${API_BASE}/cities`);
-      const data = await res.json();
-      if (data.success && data.data?.cities) {
-        setCities(data.data.cities);
-        if (data.data.cities.length > 0 && !onboardingCityId) {
-          setOnboardingCityId(data.data.cities[0].id);
-        }
+      const res = await fetchApi('/cities');
+      const payload: unknown = await res.json();
+      if (!res.ok) {
+        throw new Error(getApiErrorMessage(payload, 'Could not load operating cities.'));
       }
-    } catch {
-      // Fallback or silent catch
+
+      const cityList = parseCityList(payload);
+      if (cityList.length === 0) {
+        throw new Error('No operating cities are available yet. Please try loading them again.');
+      }
+
+      const firstCity = cityList[0];
+      if (!firstCity) {
+        throw new Error('No operating cities are available yet. Please try loading them again.');
+      }
+
+      setCities(cityList);
+      setOnboardingCityId((currentCityId) =>
+        cityList.some((city) => city.id === currentCityId) ? currentCityId : firstCity.id
+      );
+    } catch (error: unknown) {
+      setCityLoadError(error instanceof Error ? error.message : 'Could not load operating cities.');
+    } finally {
+      setIsLoadingCities(false);
     }
-  }, [onboardingCityId]);
+  }, []);
 
   // Fetch Vendor Profile
   const fetchVendorProfile = useCallback(async () => {
     if (!accessToken) return;
     setIsLoadingProfile(true);
     try {
-      const res = await fetch(`${API_BASE}/vendors/me`, {
+      const res = await fetchApi('/vendors/me', {
         headers: {
           Authorization: `Bearer ${accessToken}`,
         },
@@ -153,7 +202,7 @@ function VendorDashboardContent() {
     if (!accessToken || !vendorProfile) return;
     setIsLoadingProducts(true);
     try {
-      const res = await fetch(`${API_BASE}/products/vendor/mine`, {
+      const res = await fetchApi('/products/vendor/mine', {
         headers: {
           Authorization: `Bearer ${accessToken}`,
         },
@@ -174,7 +223,7 @@ function VendorDashboardContent() {
     if (!accessToken || !vendorProfile) return;
     setIsLoadingFulfillment(true);
     try {
-      const res = await fetch(`${API_BASE}/orders/vendor/mine`, {
+      const res = await fetchApi('/orders/vendor/mine', {
         headers: { Authorization: `Bearer ${accessToken}` },
       });
       const data = await res.json();
@@ -189,7 +238,7 @@ function VendorDashboardContent() {
   const fetchLedger = useCallback(async () => {
     if (!accessToken || !vendorProfile) return;
     try {
-      const res = await fetch(`${API_BASE}/payouts/ledger`, {
+      const res = await fetchApi('/payouts/ledger', {
         headers: { Authorization: `Bearer ${accessToken}` },
       });
       const data = await res.json();
@@ -208,7 +257,7 @@ function VendorDashboardContent() {
   ) => {
     if (!accessToken) return;
     try {
-      const res = await fetch(`${API_BASE}/orders/vendor/${orderId}/status`, {
+      const res = await fetchApi(`/orders/vendor/${orderId}/status`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${accessToken}` },
         body: JSON.stringify({ status }),
@@ -229,7 +278,7 @@ function VendorDashboardContent() {
   const completeReturn = async (orderId: string) => {
     if (!accessToken) return;
     try {
-      const res = await fetch(`${API_BASE}/orders/vendor/${orderId}/return`, {
+      const res = await fetchApi(`/orders/vendor/${orderId}/return`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${accessToken}` },
         body: JSON.stringify({
@@ -271,6 +320,10 @@ function VendorDashboardContent() {
   const handleCreateProfile = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!accessToken) return;
+    if (!onboardingCityId) {
+      toastError('Validation Error', 'Please select an operating city.');
+      return;
+    }
 
     const pincodesList = onboardingPincodes
       .split(',')
@@ -284,18 +337,19 @@ function VendorDashboardContent() {
 
     setIsSubmittingProfile(true);
     try {
-      const res = await fetch(`${API_BASE}/vendors/profile`, {
+      const profileInput: CreateVendorProfileInput = {
+        businessName: onboardingBusinessName.trim(),
+        contactPhone: normalizeIndianPhoneNumber(onboardingPhone.trim()),
+        cityId: onboardingCityId.trim(),
+        servicePincodes: pincodesList,
+      };
+      const res = await fetchApi('/vendors/profile', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
           Authorization: `Bearer ${accessToken}`,
         },
-        body: JSON.stringify({
-          businessName: onboardingBusinessName,
-          contactPhone: onboardingPhone,
-          cityId: onboardingCityId,
-          servicePincodes: pincodesList,
-        }),
+        body: JSON.stringify(profileInput),
       });
 
       const data = await res.json();
@@ -306,7 +360,10 @@ function VendorDashboardContent() {
         );
         setVendorProfile(data.data.profile);
       } else {
-        toastError('Failed to Create Profile', data.error?.message || 'Please check your input.');
+        toastError(
+          'Failed to Create Profile',
+          getApiErrorMessage(data, 'Please check your input.')
+        );
       }
     } catch (err: unknown) {
       const message = err instanceof Error ? err.message : 'Submission failed';
@@ -325,7 +382,7 @@ function VendorDashboardContent() {
         : PRODUCT_STATUSES.ACTIVE;
 
     try {
-      const res = await fetch(`${API_BASE}/products/${product.id}/status`, {
+      const res = await fetchApi(`/products/${product.id}/status`, {
         method: 'PATCH',
         headers: {
           'Content-Type': 'application/json',
@@ -353,7 +410,7 @@ function VendorDashboardContent() {
     setUpdatingStockId(product.id);
 
     try {
-      const res = await fetch(`${API_BASE}/products/${product.id}/stock`, {
+      const res = await fetchApi(`/products/${product.id}/stock`, {
         method: 'PATCH',
         headers: {
           'Content-Type': 'application/json',
@@ -385,7 +442,7 @@ function VendorDashboardContent() {
     }
 
     try {
-      const res = await fetch(`${API_BASE}/products/${id}`, {
+      const res = await fetchApi(`/products/${id}`, {
         method: 'DELETE',
         headers: {
           Authorization: `Bearer ${accessToken}`,
@@ -470,22 +527,30 @@ function VendorDashboardContent() {
               />
 
               <div>
-                <label className="block text-xs font-semibold uppercase tracking-wider text-gray-700 mb-1.5">
-                  Operating City
-                </label>
-                <select
+                <CityCombobox
+                  cities={cities}
                   value={onboardingCityId}
-                  onChange={(e) => setOnboardingCityId(e.target.value)}
-                  className="w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900 focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500"
-                  required
-                >
-                  {cities.map((c) => (
-                    <option key={c.id} value={c.id}>
-                      {c.name}, {c.state}
-                    </option>
-                  ))}
-                </select>
-                <p className="mt-1 text-xs text-gray-500">Select your primary pilot city hub.</p>
+                  onChange={setOnboardingCityId}
+                  disabled={isLoadingCities}
+                />
+                {isLoadingCities && (
+                  <p className="mt-1 text-xs text-gray-500" role="status">
+                    Loading cities…
+                  </p>
+                )}
+                {cityLoadError && (
+                  <div className="mt-2 flex items-center justify-between gap-3" role="alert">
+                    <p className="text-xs text-red-700">{cityLoadError}</p>
+                    <button
+                      type="button"
+                      onClick={fetchCities}
+                      disabled={isLoadingCities}
+                      className="shrink-0 text-xs font-semibold text-brand-700 underline disabled:opacity-50"
+                    >
+                      Retry
+                    </button>
+                  </div>
+                )}
               </div>
 
               <Input

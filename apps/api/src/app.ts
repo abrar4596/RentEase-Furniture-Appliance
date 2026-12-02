@@ -6,6 +6,7 @@ import rateLimit from 'express-rate-limit';
 import { env } from './config/env.js';
 import { requestIdMiddleware } from './middleware/request-id.js';
 import { errorHandler, NotFoundError } from './middleware/error-handler.js';
+import { requireDatabaseConnection } from './middleware/database-availability.js';
 import { healthRouter } from './routes/health.js';
 import { authRouter } from './routes/auth.routes.js';
 import { cityRouter } from './routes/city.routes.js';
@@ -20,6 +21,12 @@ import { orderRouter } from './routes/order.routes.js';
 import { payoutRouter } from './routes/payout.routes.js';
 import { adminRouter } from './routes/admin.routes.js';
 
+const corsOrigins = new Set([env.CORS_ORIGIN]);
+if (env.NODE_ENV === 'development') {
+  corsOrigins.add('http://localhost:3000');
+  corsOrigins.add('http://127.0.0.1:3000');
+}
+
 export function createApp(): Express {
   const app = express();
 
@@ -29,7 +36,7 @@ export function createApp(): Express {
   // Strict CORS policy
   app.use(
     cors({
-      origin: [env.CORS_ORIGIN],
+      origin: Array.from(corsOrigins),
       credentials: true,
       methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
       allowedHeaders: ['Content-Type', 'Authorization', 'X-Request-Id'],
@@ -72,6 +79,7 @@ export function createApp(): Express {
   // Routes
   app.use('/', healthRouter);
   app.use('/api/v1', healthRouter);
+  app.use('/api/v1', requireDatabaseConnection);
   app.use('/api/v1/auth', authRouter);
   app.use('/api/v1/cities', cityRouter);
   app.use('/api/v1/vendors', vendorRouter);

@@ -287,7 +287,7 @@ describe('Phase 3: City-Aware Catalog, Availability & Waitlist', () => {
     });
 
     it('reports an unseeded pincode as not serviceable', async () => {
-      const res = await request(app).get('/api/v1/cities/serviceability?pincode=110001');
+      const res = await request(app).get('/api/v1/cities/serviceability?pincode=999999');
 
       expect(res.status).toBe(200);
       expect(res.body.data.serviceable).toBe(false);

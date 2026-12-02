@@ -1,12 +1,37 @@
 import { z } from 'zod';
+import { resolve } from 'node:path';
 import dotenv from 'dotenv';
 
-dotenv.config();
+const apiDirectory = resolve(__dirname, '../..');
+
+// Keep explicit process environment values authoritative; the monorepo root file
+// is loaded first, with apps/api/.env filling in any missing API-specific values.
+dotenv.config({ path: resolve(apiDirectory, '../../.env') });
+dotenv.config({ path: resolve(apiDirectory, '.env') });
+
+const mongoUriSchema = z
+  .string()
+  .trim()
+  .min(1)
+  .refine(
+    (value) => {
+      const scheme = value.startsWith('mongodb+srv://')
+        ? 'mongodb+srv://'
+        : value.startsWith('mongodb://')
+          ? 'mongodb://'
+          : null;
+      if (!scheme) return false;
+
+      const authority = value.slice(scheme.length).split(/[/?#]/, 1)[0] ?? '';
+      return Boolean(authority) && !/\s/.test(authority);
+    },
+    'Must be a valid mongodb:// or mongodb+srv:// connection string'
+  );
 
 const envSchema = z.object({
   NODE_ENV: z.enum(['development', 'production', 'test']).default('development'),
   PORT: z.coerce.number().default(5000),
-  MONGODB_URI: z.string().min(1).default('mongodb://localhost:27017/rentease_dev'),
+  MONGODB_URI: mongoUriSchema.default('mongodb://127.0.0.1:27017/rentease_dev'),
   CORS_ORIGIN: z.string().default('http://localhost:3000'),
   JWT_ACCESS_SECRET: z.string().min(16).default('dev_jwt_access_secret_min_16_chars!'),
   JWT_REFRESH_SECRET: z.string().min(16).default('dev_jwt_refresh_secret_min_16_chars!'),
