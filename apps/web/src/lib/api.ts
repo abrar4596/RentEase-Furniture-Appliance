@@ -72,6 +72,25 @@ const EMPTY_CATALOG: CatalogResult = {
   pagination: { page: 1, limit: 0, total: 0, totalPages: 0 },
 };
 
+export interface CatalogFetchResult {
+  catalog: CatalogResult;
+  error: string | null;
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null;
+}
+
+function isCatalogResponse(value: unknown): value is { success: true; data: CatalogResult } {
+  if (!isRecord(value) || value.success !== true || !isRecord(value.data)) return false;
+  const { products, pagination } = value.data;
+  if (!Array.isArray(products) || !isRecord(pagination)) return false;
+
+  return (['page', 'limit', 'total', 'totalPages'] as const).every(
+    (key) => typeof pagination[key] === 'number' && Number.isFinite(pagination[key])
+  );
+}
+
 /**
  * Thin server-side reader for the public RentEase API.
  *
@@ -90,9 +109,39 @@ async function fetchApiData<T>(path: string): Promise<T | null> {
   }
 }
 
-export async function fetchCatalog(queryString: string): Promise<CatalogResult> {
+export async function fetchCatalogWithStatus(queryString: string): Promise<CatalogFetchResult> {
   const suffix = queryString ? `?${queryString}` : '';
-  return (await fetchApiData<CatalogResult>(`/catalog${suffix}`)) ?? EMPTY_CATALOG;
+  try {
+    const response = await fetch(getApiUrl(`/catalog${suffix}`), { cache: 'no-store' });
+    if (!response.ok) {
+      return {
+        catalog: EMPTY_CATALOG,
+        error: `The catalogue service returned HTTP ${response.status}.`,
+      };
+    }
+
+    const payload: unknown = await response.json();
+    if (!isCatalogResponse(payload)) {
+      return {
+        catalog: EMPTY_CATALOG,
+        error: 'The catalogue service returned an unexpected response.',
+      };
+    }
+
+    return { catalog: payload.data, error: null };
+  } catch (error: unknown) {
+    return {
+      catalog: EMPTY_CATALOG,
+      error:
+        error instanceof TypeError
+          ? 'Could not reach the catalogue service. Please try again later.'
+          : 'Could not read the catalogue response. Please try again later.',
+    };
+  }
+}
+
+export async function fetchCatalog(queryString: string): Promise<CatalogResult> {
+  return (await fetchCatalogWithStatus(queryString)).catalog;
 }
 
 export async function fetchProduct(id: string): Promise<IPublicProduct | null> {

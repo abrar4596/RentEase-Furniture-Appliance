@@ -36,9 +36,9 @@ Use MongoDB Atlas continuous backups and run a restore test before launch.
 
 ## Local Demo Data
 
-The API seed script creates four demo accounts, an approved Jaipur vendor, and seven active catalog items. It is safe to rerun: users are upserted by email, the city by name, the vendor profile by user ID, and products by vendor and title.
+The API seed script can create four demo accounts, an approved Jaipur vendor, and seven active catalog items. It only runs when `DEMO_SEED=true` and the product collection is empty. If any product already exists, it makes no demo-data changes. Seed records use insert-only upserts, so existing users, cities, vendor profiles, and products are not overwritten. Demo seeding is refused when `NODE_ENV=production`.
 
-Run only against a local or disposable development database. The four accounts use the password supplied through `DEMO_PASSWORD`; do not use production credentials or enable demo seeding in production.
+Run only against a local or disposable development database. Newly created demo accounts use the password supplied through `DEMO_PASSWORD`; existing records are left unchanged. Never point this command at a production database.
 
 ```powershell
 $env:DEMO_SEED = 'true'

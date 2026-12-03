@@ -1,36 +1,13 @@
-'use client';
-
-import React, { useState } from 'react';
-import {
-  Button,
-  Input,
-  Card,
-  CardHeader,
-  CardTitle,
-  CardDescription,
-  CardContent,
-  useToast,
-} from '../components/ui';
-import { Clock, ShieldCheck, Sparkles, Wrench, Search } from 'lucide-react';
+import Link from 'next/link';
+import { Card, CardHeader, CardTitle, CardDescription, CardContent } from '../components/ui';
+import { Clock, PackageSearch, ShieldCheck, Sparkles, Wrench } from 'lucide-react';
 import { formatINR } from '@rentease/shared';
-import { useRouter } from 'next/navigation';
+import { HomePincodeSearchForm } from '../components/home/HomePincodeSearchForm';
+import { ProductCard } from '../components/catalog/ProductCard';
+import { fetchCatalogWithStatus } from '../lib/api';
 
-export default function HomePage() {
-  const router = useRouter();
-  const [testInput, setTestInput] = useState('');
-  const [inputError, setInputError] = useState('');
-  const { success } = useToast();
-
-  const handleTestSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!testInput.trim()) {
-      setInputError('Please enter a valid pincode or city name.');
-      return;
-    }
-    setInputError('');
-    success(`Checking catalog for pincode "${testInput}".`, 'Serviceability Query');
-    router.push(`/catalog?pincode=${encodeURIComponent(testInput.trim())}`);
-  };
+export default async function HomePage() {
+  const { catalog, error } = await fetchCatalogWithStatus('limit=6');
 
   return (
     <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8 space-y-12">
@@ -48,22 +25,7 @@ export default function HomePage() {
           1, 3, 6, or 12-month tenures with verified ₹0-deposit options.
         </p>
 
-        {/* Pincode Search Demo */}
-        <form onSubmit={handleTestSubmit} className="pt-4 max-w-md mx-auto flex gap-2">
-          <Input
-            placeholder="Enter Pincode (e.g. 302001)"
-            value={testInput}
-            onChange={(e) => {
-              setTestInput(e.target.value);
-              if (inputError) setInputError('');
-            }}
-            error={inputError}
-            leftAddon={<Search className="h-4 w-4" />}
-          />
-          <Button type="submit" variant="primary">
-            Check
-          </Button>
-        </form>
+        <HomePincodeSearchForm />
       </section>
 
       {/* Value Proposition Highlights */}
@@ -110,6 +72,51 @@ export default function HomePage() {
             </CardDescription>
           </CardHeader>
         </Card>
+      </section>
+
+      <section aria-labelledby="featured-rentals-heading" className="space-y-5">
+        <div className="flex flex-wrap items-end justify-between gap-3">
+          <div>
+            <h2 id="featured-rentals-heading" className="text-2xl font-bold text-gray-900">
+              Featured rentals
+            </h2>
+            <p className="mt-1 text-sm text-gray-600">
+              Browse available furniture and appliances from local vendors.
+            </p>
+          </div>
+          <Link
+            href="/catalog"
+            className="text-sm font-semibold text-brand-700 hover:text-brand-800"
+          >
+            Browse all rentals
+          </Link>
+        </div>
+
+        {error ? (
+          <div
+            role="alert"
+            className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-6 text-sm text-amber-900"
+          >
+            {error}
+          </div>
+        ) : catalog.products.length === 0 ? (
+          <div
+            role="status"
+            className="rounded-xl border border-dashed border-gray-300 py-12 text-center"
+          >
+            <PackageSearch className="mx-auto h-10 w-10 text-gray-400" />
+            <h3 className="mt-3 font-semibold text-gray-900">No rentals available yet</h3>
+            <p className="mt-1 text-sm text-gray-600">
+              New local inventory will appear here as soon as it is listed.
+            </p>
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            {catalog.products.map((product) => (
+              <ProductCard key={product.id} product={product} />
+            ))}
+          </div>
+        )}
       </section>
     </div>
   );

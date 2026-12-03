@@ -19,10 +19,23 @@ async function seedDatabase(): Promise<void> {
   logger.info('Starting RentEase database seed script...');
 
   try {
+    if (process.env.NODE_ENV === 'production' && process.env.DEMO_SEED === 'true') {
+      throw new Error('Demo data seeding is disabled when NODE_ENV=production');
+    }
+
     await connectDatabase();
     logger.info('Database connected. Ensuring requested demo seed data when enabled.');
 
     if (process.env.DEMO_SEED === 'true') {
+      const existingProductCount = await Product.countDocuments();
+      if (existingProductCount > 0) {
+        logger.info(
+          { existingProductCount },
+          'Demo seed skipped because the product collection is not empty'
+        );
+        return;
+      }
+
       const password = process.env.DEMO_PASSWORD;
       if (!password) throw new Error('DEMO_PASSWORD is required when DEMO_SEED=true');
 
@@ -30,8 +43,11 @@ async function seedDatabase(): Promise<void> {
       const city = await City.findOneAndUpdate(
         { name: 'Jaipur' },
         {
-          $set: { state: 'Rajasthan', isActive: true },
-          $addToSet: { pincodes: { $each: jaipurPincodes } },
+          $setOnInsert: {
+            state: 'Rajasthan',
+            pincodes: jaipurPincodes,
+            isActive: true,
+          },
         },
         { upsert: true, new: true, runValidators: true, setDefaultsOnInsert: true }
       );
@@ -68,7 +84,7 @@ async function seedDatabase(): Promise<void> {
         await User.findOneAndUpdate(
           { email: user.email },
           {
-            $set: {
+            $setOnInsert: {
               ...user,
               passwordHash,
               status: 'active',
@@ -85,7 +101,7 @@ async function seedDatabase(): Promise<void> {
       const vendor = await VendorProfile.findOneAndUpdate(
         { userId: vendorUser._id },
         {
-          $set: {
+          $setOnInsert: {
             businessName: 'Demo Jaipur Rentals',
             contactPhone: '9876543210',
             cityId: city._id,
@@ -208,7 +224,7 @@ async function seedDatabase(): Promise<void> {
         await Product.findOneAndUpdate(
           { vendorId: vendor._id, title: product.title },
           {
-            $set: {
+            $setOnInsert: {
               ...product,
               vendorId: vendor._id,
               cityId: city._id,
@@ -249,7 +265,7 @@ async function seedDatabase(): Promise<void> {
     logger.info('Seed script completed successfully.');
   } catch (error) {
     logger.error({ err: error }, 'Error occurred during database seeding');
-    process.exit(1);
+    process.exitCode = 1;
   } finally {
     await disconnectDatabase();
     logger.info('Database disconnected.');
@@ -257,7 +273,6 @@ async function seedDatabase(): Promise<void> {
 }
 
 seedDatabase().catch((err) => {
-  // eslint-disable-next-line no-console
-  console.error('Fatal seed failure:', err);
-  process.exit(1);
+  logger.error({ err }, 'Fatal seed failure');
+  process.exitCode = 1;
 });

@@ -4,7 +4,7 @@ import { PackageSearch } from 'lucide-react';
 import { CatalogFilters, type CatalogFilterValues } from '../../components/catalog/CatalogFilters';
 import { ProductCard } from '../../components/catalog/ProductCard';
 import { CatalogPagination } from '../../components/catalog/CatalogPagination';
-import { fetchCatalog, fetchCities } from '../../lib/api';
+import { fetchCatalogWithStatus, fetchCities } from '../../lib/api';
 
 export const dynamic = 'force-dynamic';
 
@@ -87,7 +87,11 @@ export default async function CatalogPage({
   const defaultCityId = cookieStore.get(CITY_COOKIE)?.value;
   const queryString = toQueryString(sp, defaultCityId);
 
-  const [catalog, cities] = await Promise.all([fetchCatalog(queryString), fetchCities()]);
+  const [catalogResult, cities] = await Promise.all([
+    fetchCatalogWithStatus(queryString),
+    fetchCities(),
+  ]);
+  const { catalog, error: catalogError } = catalogResult;
   const { products, pagination } = catalog;
 
   const initial: CatalogFilterValues = {
@@ -115,7 +119,14 @@ export default async function CatalogPage({
 
       <CatalogFilters cities={cities} initial={initial} />
 
-      {products.length === 0 ? (
+      {catalogError ? (
+        <div
+          role="alert"
+          className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-6 text-sm text-amber-900"
+        >
+          {catalogError}
+        </div>
+      ) : products.length === 0 ? (
         <div className="rounded-xl border border-dashed border-gray-300 py-16 text-center">
           <PackageSearch className="mx-auto h-10 w-10 text-gray-400" />
           <h2 className="mt-3 font-semibold">No rentals found</h2>
