@@ -3,17 +3,25 @@ import { USER_ROLES } from '@rentease/shared';
 import { User } from '../models/user.model.js';
 import { connectDatabase, disconnectDatabase } from '../config/database.js';
 import { logger } from '../utils/logger.js';
+import { parseAdminBootstrapConfig } from '../utils/admin-bootstrap-config.js';
 
 async function seedAdmin(): Promise<void> {
-  const adminEmail = process.env.ADMIN_EMAIL || 'admin@rentease.in';
-  const adminPassword = process.env.ADMIN_PASSWORD || 'RentEase@Admin2026';
-  const adminName = process.env.ADMIN_NAME || 'Platform Admin';
+  const { email: adminEmail, password: adminPassword, name: adminName } =
+    parseAdminBootstrapConfig({
+      email: process.env.ADMIN_EMAIL,
+      password: process.env.ADMIN_PASSWORD,
+      name: process.env.ADMIN_NAME,
+    });
 
   try {
     await connectDatabase();
 
     const existingAdmin = await User.findOne({ email: adminEmail });
     if (existingAdmin) {
+      if (existingAdmin.role !== USER_ROLES.ADMIN) {
+        throw new Error('ADMIN_EMAIL already belongs to a non-admin account.');
+      }
+
       logger.info({ email: adminEmail }, 'Platform Admin already exists. No action required.');
       return;
     }
@@ -34,14 +42,13 @@ async function seedAdmin(): Promise<void> {
     );
   } catch (error) {
     logger.error({ err: error }, 'Failed to seed Platform Admin');
-    process.exit(1);
+    process.exitCode = 1;
   } finally {
     await disconnectDatabase();
   }
 }
 
 seedAdmin().catch((err) => {
-  // eslint-disable-next-line no-console
-  console.error('Fatal admin seed failure:', err);
-  process.exit(1);
+  logger.error({ err }, 'Fatal admin seed failure');
+  process.exitCode = 1;
 });

@@ -48,6 +48,12 @@ npm run seed --workspace=@rentease/api
 
 Demo account emails use the reserved `.test` domain (`demo.vendor@rentease.test`, `riya.mehta@rentease.test`, `kabir.joshi@rentease.test`, and `ananya.rao@rentease.test`).
 
+## Admin Account Bootstrap
+
+The admin bootstrap script has no default credentials. Set `ADMIN_EMAIL` and `ADMIN_PASSWORD` only in a trusted environment or secret manager before running `npm run seed:admin --workspace=@rentease/api`. The password must be a strong, unique passphrase of 16 to 72 UTF-8 bytes; the script hashes it with bcrypt and never logs it. Do not place credentials in source control or shared example files.
+
+The script creates an account only when the email is unused. If it already belongs to an admin, the script makes no changes; if it belongs to a non-admin, the script exits with an error. It does not reset existing passwords, so use the established account-recovery or credential-rotation process for existing accounts.
+
 ## Render Deployment
 
 The `render.yaml` Blueprint uses the repository root so npm can access the root lockfile and workspaces.
