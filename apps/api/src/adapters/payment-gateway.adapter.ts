@@ -1,6 +1,7 @@
 import crypto from 'crypto';
 import { env } from '../config/env.js';
 import { logger } from '../utils/logger.js';
+import { ServiceUnavailableError } from '../middleware/error-handler.js';
 
 /**
  * Payment gateway boundary.
@@ -85,10 +86,12 @@ class RazorpayGateway implements PaymentGateway {
   }
 
   public verifyWebhookSignature(rawBody: Buffer | string, signature: string): boolean {
-    const expected = crypto
-      .createHmac('sha256', env.RAZORPAY_WEBHOOK_SECRET)
-      .update(rawBody)
-      .digest('hex');
+    const secret = env.RAZORPAY_WEBHOOK_SECRET;
+    if (!secret) {
+      throw new ServiceUnavailableError('Razorpay webhook verification is not configured.');
+    }
+
+    const expected = crypto.createHmac('sha256', secret).update(rawBody).digest('hex');
     return timingSafeEqual(signature, expected);
   }
 

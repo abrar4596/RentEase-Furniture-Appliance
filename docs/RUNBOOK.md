@@ -18,9 +18,9 @@ Razorpay requests must verify the `x-razorpay-signature` header over the raw req
 
 Use Razorpay **test mode** credentials to exercise the full checkout, settlement, refund, and webhook flow without moving real money.
 
-1. **Keys.** Generate a Test Key ID / Key Secret from the Razorpay dashboard (Settings → API Keys) and set them on the API service: `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`, and `RAZORPAY_WEBHOOK_SECRET`. When these hold real test values the gateway makes live Razorpay API calls; when left at the `rzp_test_placeholder_*` defaults, outbound order/refund calls are stubbed while signature verification stays real.
+1. **Keys.** Generate a Test Key ID / Key Secret from the Razorpay dashboard (Settings → API Keys) and set them on the API service: `RAZORPAY_KEY_ID` and `RAZORPAY_KEY_SECRET`. When these hold real test values the gateway makes live Razorpay API calls; when left at the `rzp_test_placeholder_*` defaults, outbound order/refund calls are stubbed. Webhook verification is disabled until `RAZORPAY_WEBHOOK_SECRET` is configured.
 2. **Checkout.** Sign in as a renter, add an item to the cart, and complete checkout. Razorpay's hosted Checkout opens with the server-issued `keyId`; pay with a test method (for example test UPI or card `4111 1111 1111 1111`). The signature is verified server-side and the order moves to `PENDING_KYC`.
-3. **Webhook.** In the Razorpay dashboard add a webhook for `payment.captured`, `payment.failed`, and `refund.processed` pointing at `https://<api-host>/api/v1/payments/webhook`, then copy its signing secret into `RAZORPAY_WEBHOOK_SECRET`. Events are verified over the raw body and de-duplicated by event ID.
+3. **Webhook (optional).** In the Razorpay dashboard add a webhook for `payment.captured`, `payment.failed`, and `refund.processed` pointing at `https://<api-host>/api/v1/payments/webhook`, then copy its signing secret into `RAZORPAY_WEBHOOK_SECRET`. Events are verified over the raw body and de-duplicated by event ID. If this setting is unset, the endpoint responds with HTTP 503; it never accepts an unverified event.
 4. **Refund.** As an Admin, call `POST /api/v1/orders/admin/:id/refund` (omit `amountPaise` for a full refund, or supply a partial amount) and confirm the refund record plus the appended ledger entry via `GET /api/v1/orders/admin/:id/payments`.
 5. **Automated coverage.** `npm run test --workspace=@rentease/api` runs `tests/phase5.test.ts`, which exercises signature failure, duplicate webhooks, amount tampering, payment failure releasing stock, and late webhooks after cancellation using the stubbed gateway with real HMAC signatures.
 
@@ -50,12 +50,31 @@ Demo account emails use the reserved `.test` domain (`demo.vendor@rentease.test`
 
 ## Render Deployment
 
-Set the API service's root directory to the repository root so npm can access the root lockfile and workspaces.
+The `render.yaml` Blueprint uses the repository root so npm can access the root lockfile and workspaces.
 
 - Build command: `npm ci --include=dev && npm run build --workspace=@rentease/api`
 - Start command: `npm run start --workspace=@rentease/api`
 
-The API build script builds `@rentease/shared` before compiling the API. Keep the TypeScript and `@types/*` development dependencies installed during the build; `--include=dev` ensures this even if `NODE_ENV=production` is configured for the service. Add the required production API variables in Render's environment settings.
+The API build script builds `@rentease/shared` before compiling the API. Keep the TypeScript and `@types/*` development dependencies installed during the build; `--include=dev` ensures this even if `NODE_ENV=production` is configured for the service.
+
+Set these keys in the Render Dashboard for the API service. The Blueprint declares secrets with `sync: false`, so add their values in Render; never commit production values:
+
+| Key                     | Production requirement                                                                                    |
+| :---------------------- | :-------------------------------------------------------------------------------------------------------- |
+| `MONGODB_URI`           | A valid, reachable MongoDB URI; do not use a placeholder hostname or credentials.                         |
+| `CORS_ORIGIN`           | The exact frontend origin, such as `https://rent-ease.example.com`, with no path or trailing slash.       |
+| `JWT_ACCESS_SECRET`     | A unique secret of at least 32 characters; must not start with `dev_` or contain `placeholder`.           |
+| `JWT_REFRESH_SECRET`    | A different unique secret of at least 32 characters; must not start with `dev_` or contain `placeholder`. |
+| `COOKIE_SECRET`         | A unique secret of at least 32 characters; must not start with `dev_` or contain `placeholder`.           |
+| `CLOUDINARY_CLOUD_NAME` | Your non-example Cloudinary cloud name.                                                                   |
+| `CLOUDINARY_API_KEY`    | Your non-placeholder Cloudinary API key.                                                                  |
+| `CLOUDINARY_API_SECRET` | Your non-placeholder Cloudinary API secret.                                                               |
+| `RAZORPAY_KEY_ID`       | A non-placeholder key ID for the configured payment account.                                              |
+| `RAZORPAY_KEY_SECRET`   | The matching non-placeholder Razorpay key secret.                                                         |
+
+`RAZORPAY_WEBHOOK_SECRET` and `GOOGLE_CLIENT_ID` are optional and are intentionally not declared in the Blueprint; add either in the Render Dashboard only when enabling that integration. Non-empty values containing `placeholder` are rejected. Without the webhook secret, the webhook endpoint responds with HTTP 503; without the Google client ID, Google sign-in responds with HTTP 503.
+
+`NODE_ENV=production` is set by the Blueprint. Missing values and empty strings are rejected for the required production keys, while those two integration settings may be omitted. The startup error lists variable names and validation reasons only; it never prints configured values. `JWT_ACCESS_EXPIRY`, `JWT_REFRESH_EXPIRY`, rate limits, commission, KYC window, and reservation TTL have safe schema defaults and can be overridden separately if needed.
 
 ## Vercel Frontend Deployment
 

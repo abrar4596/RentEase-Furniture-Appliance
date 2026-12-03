@@ -5,7 +5,13 @@ import { paymentService } from '../services/payment.service.js';
 import { refundService } from '../services/refund.service.js';
 import { paymentLedgerService } from '../services/payment-ledger.service.js';
 import { paymentGateway } from '../adapters/payment-gateway.adapter.js';
-import { NotFoundError, UnauthorizedError, ValidationError } from '../middleware/error-handler.js';
+import { env } from '../config/env.js';
+import {
+  NotFoundError,
+  ServiceUnavailableError,
+  UnauthorizedError,
+  ValidationError,
+} from '../middleware/error-handler.js';
 import { Order } from '../models/order.model.js';
 import { adminService } from '../services/admin.service.js';
 import { WebhookEvent } from '../models/webhook-event.model.js';
@@ -237,11 +243,7 @@ export class CheckoutController {
       next(error);
     }
   };
-  public listInvoices = async (
-    req: Request,
-    res: Response,
-    next: NextFunction
-  ): Promise<void> => {
+  public listInvoices = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     try {
       const invoices = await checkoutService.listRentalInvoices(
         this.requireUser(req),
@@ -333,11 +335,7 @@ export class CheckoutController {
       next(error);
     }
   };
-  public disputeDamage = async (
-    req: Request,
-    res: Response,
-    next: NextFunction
-  ): Promise<void> => {
+  public disputeDamage = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     try {
       const order = await checkoutService.disputeDamageClaim(
         this.requireUser(req),
@@ -398,6 +396,10 @@ export class CheckoutController {
    */
   public webhook = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     try {
+      if (!env.RAZORPAY_WEBHOOK_SECRET) {
+        throw new ServiceUnavailableError('Razorpay webhook verification is not configured.');
+      }
+
       const signature = req.headers['x-razorpay-signature'];
       const rawBody = (req as Request & { rawBody?: Buffer }).rawBody;
       if (!rawBody) throw new ValidationError('Missing raw webhook payload');

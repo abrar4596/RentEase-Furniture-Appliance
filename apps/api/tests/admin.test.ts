@@ -265,13 +265,18 @@ describe('Phase 9: Admin Console Integration Tests', () => {
     expect(suspend.status).toBe(200);
     expect(suspend.body.data.profile.verificationStatus).toBe('SUSPENDED');
 
-    const tickets = await request(app)
-      .get('/api/v1/admin/support/tickets')
-      .set(headers);
+    const tickets = await request(app).get('/api/v1/admin/support/tickets').set(headers);
     expect(tickets.status).toBe(200);
     expect(tickets.body.data.tickets).toHaveLength(2);
-    expect(tickets.body.data.tickets.some((ticket: { type: string }) => ticket.type === 'MAINTENANCE')).toBe(true);
-    expect(tickets.body.data.tickets.some((ticket: { type: string; disputed?: boolean }) => ticket.type === 'DAMAGE' && ticket.disputed)).toBe(true);
+    expect(
+      tickets.body.data.tickets.some((ticket: { type: string }) => ticket.type === 'MAINTENANCE')
+    ).toBe(true);
+    expect(
+      tickets.body.data.tickets.some(
+        (ticket: { type: string; disputed?: boolean }) =>
+          ticket.type === 'DAMAGE' && ticket.disputed
+      )
+    ).toBe(true);
   });
 
   it('rejects invalid webhook signatures and ignores duplicate events', async () => {
@@ -286,10 +291,9 @@ describe('Phase 9: Admin Console Integration Tests', () => {
       .send(JSON.parse(payload));
     expect(invalid.status).toBe(400);
 
-    const validSignature = crypto
-      .createHmac('sha256', env.RAZORPAY_WEBHOOK_SECRET)
-      .update(payload)
-      .digest('hex');
+    const webhookSecret = env.RAZORPAY_WEBHOOK_SECRET;
+    if (!webhookSecret) throw new Error('Razorpay webhook secret is required by this test.');
+    const validSignature = crypto.createHmac('sha256', webhookSecret).update(payload).digest('hex');
     const first = await request(app)
       .post('/api/v1/payments/webhook')
       .set('x-razorpay-signature', validSignature)

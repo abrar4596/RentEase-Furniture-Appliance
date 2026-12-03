@@ -3,7 +3,8 @@ services:
     name: rentease-api
     runtime: node
     plan: free
-    buildCommand: npm install && npm run build --workspace=@rentease/shared && npm run build --workspace=@rentease/api
+    rootDir: .
+    buildCommand: npm ci --include=dev && npm run build --workspace=@rentease/api
     startCommand: npm run start --workspace=@rentease/api
     healthCheckPath: /health
     envVars:
@@ -29,21 +30,17 @@ services:
         sync: false
       - key: RAZORPAY_KEY_SECRET
         sync: false
-      - key: RAZORPAY_WEBHOOK_SECRET
-        sync: false
-      - key: GOOGLE_CLIENT_ID
-        sync: false
       - key: JWT_ACCESS_EXPIRY
         value: 15m
       - key: JWT_REFRESH_EXPIRY
         value: 7d
       - key: RATE_LIMIT_WINDOW_MS
-        value: "900000"
+        value: '900000'
       - key: RATE_LIMIT_MAX_REQUESTS
-        value: "100"
+        value: '100'
       - key: PLATFORM_COMMISSION_PERCENT
-        value: "15"
+        value: '15'
       - key: KYC_WINDOW_HOURS
-        value: "24"
+        value: '24'
       - key: RESERVATION_TTL_MINUTES
-        value: "15"
+        value: '15'

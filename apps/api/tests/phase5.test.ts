@@ -58,8 +58,14 @@ function clientSignature(razorpayOrderId: string, paymentId: string): string {
     .digest('hex');
 }
 
-function webhookSignature(rawBody: string, secret = env.RAZORPAY_WEBHOOK_SECRET): string {
+function webhookSignature(rawBody: string, secret = getWebhookSecret()): string {
   return crypto.createHmac('sha256', secret).update(rawBody).digest('hex');
+}
+
+function getWebhookSecret(): string {
+  const secret = env.RAZORPAY_WEBHOOK_SECRET;
+  if (!secret) throw new Error('Razorpay webhook secret is required by this test.');
+  return secret;
 }
 
 interface RazorpayOrderLike {
@@ -181,6 +187,26 @@ describe('Phase 5: Razorpay Checkout & Orders', () => {
       .set('x-razorpay-signature', options.signature ?? webhookSignature(raw))
       .send(raw);
   }
+
+  it('returns a configuration error when webhook verification is not configured', async () => {
+    const configuredSecret = env.RAZORPAY_WEBHOOK_SECRET;
+    env.RAZORPAY_WEBHOOK_SECRET = undefined;
+
+    try {
+      const response = await request(app)
+        .post('/api/v1/payments/webhook')
+        .set('x-razorpay-signature', 'unverified')
+        .send({ event: 'payment.captured' });
+
+      expect(response.status).toBe(503);
+      expect(response.body.error).toMatchObject({
+        code: 'SERVICE_UNAVAILABLE',
+        message: 'Razorpay webhook verification is not configured.',
+      });
+    } finally {
+      env.RAZORPAY_WEBHOOK_SECRET = configuredSecret;
+    }
+  });
 
   beforeAll(async () => {
     await mongoose.connect(getTestMongoUri());

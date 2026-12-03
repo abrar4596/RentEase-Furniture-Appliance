@@ -9,6 +9,7 @@ import { RefreshToken } from '../src/models/refresh-token.model.js';
 import { PasswordResetToken } from '../src/models/password-reset.model.js';
 import { authService } from '../src/services/auth.service.js';
 import { emailService, MockEmailService } from '../src/services/email.service.js';
+import { env } from '../src/config/env.js';
 
 describe('Phase 1: Authentication & RBAC Integration Tests', () => {
   const app = createApp();
@@ -38,6 +39,25 @@ describe('Phase 1: Authentication & RBAC Integration Tests', () => {
       credential: 'eyJhbGciOiJub25lIn0.eyJlbWFpbCI6ImFkbWluQHJlbnRlYXNlLnRlc3QifQ.',
     });
     expect(forged.status).toBe(401);
+  });
+
+  it('returns a configuration error when Google OAuth is not configured', async () => {
+    const configuredClientId = env.GOOGLE_CLIENT_ID;
+    env.GOOGLE_CLIENT_ID = undefined;
+
+    try {
+      const response = await request(app).post('/api/v1/auth/google').send({
+        credential: 'a-google-credential',
+      });
+
+      expect(response.status).toBe(503);
+      expect(response.body.error).toMatchObject({
+        code: 'SERVICE_UNAVAILABLE',
+        message: 'Google OAuth is not configured.',
+      });
+    } finally {
+      env.GOOGLE_CLIENT_ID = configuredClientId;
+    }
   });
 
   describe('User Registration', () => {

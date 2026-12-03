@@ -20,6 +20,7 @@ import {
   NotFoundError,
   ValidationError,
   ForbiddenError,
+  ServiceUnavailableError,
 } from '../middleware/error-handler.js';
 import { env } from '../config/env.js';
 import { emailService } from './email.service.js';
@@ -295,29 +296,31 @@ export class AuthService {
     let name = '';
     let googleId = '';
 
-    try {
-       if (env.NODE_ENV !== 'production' && credential.startsWith('test_google_')) {
-        email = `${credential.toLowerCase()}@example.com`;
-        name = 'Google Test User';
-        googleId = credential;
-      } else {
-         if (!env.GOOGLE_CLIENT_ID) {
-           throw new UnauthorizedError('Google OAuth is not configured.');
-         }
-         const ticket = await new OAuth2Client(env.GOOGLE_CLIENT_ID).verifyIdToken({
-           idToken: credential,
-           audience: env.GOOGLE_CLIENT_ID,
-         });
-         const payload = ticket.getPayload();
-         if (!payload?.email || !payload.sub) {
-           throw new UnauthorizedError('Invalid Google credential token.');
-         }
-         email = payload.email.toLowerCase();
-         name = payload.name || email.split('@')[0] || 'User';
-         googleId = payload.sub;
+    if (env.NODE_ENV !== 'production' && credential.startsWith('test_google_')) {
+      email = `${credential.toLowerCase()}@example.com`;
+      name = 'Google Test User';
+      googleId = credential;
+    } else {
+      const googleClientId = env.GOOGLE_CLIENT_ID;
+      if (!googleClientId) {
+        throw new ServiceUnavailableError('Google OAuth is not configured.');
       }
-    } catch {
-      throw new UnauthorizedError('Failed to process Google authentication token.');
+
+      try {
+        const ticket = await new OAuth2Client(googleClientId).verifyIdToken({
+          idToken: credential,
+          audience: googleClientId,
+        });
+        const payload = ticket.getPayload();
+        if (!payload?.email || !payload.sub) {
+          throw new UnauthorizedError('Invalid Google credential token.');
+        }
+        email = payload.email.toLowerCase();
+        name = payload.name || email.split('@')[0] || 'User';
+        googleId = payload.sub;
+      } catch {
+        throw new UnauthorizedError('Failed to process Google authentication token.');
+      }
     }
 
     let user = await User.findOne({ email });

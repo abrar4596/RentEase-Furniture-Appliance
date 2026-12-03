@@ -5,10 +5,10 @@
 - [ ] Set production secrets in the hosting provider; never commit `.env`.
 - [ ] Configure MongoDB Atlas backups, IP allowlist, and least-privilege database users.
 - [ ] Set `NODE_ENV=production`, production CORS origin, JWT secrets, and secure cookie domain.
-- [ ] Set `GOOGLE_CLIENT_ID` and verify Google ID tokens against the configured audience.
+- [ ] If enabling Google sign-in, set `GOOGLE_CLIENT_ID` and verify ID tokens against the configured audience.
 - [ ] Confirm refresh/logout requests are same-site or origin-validated; never enable cross-site cookie auth without CSRF controls.
 - [ ] Confirm vendor API responses omit private KYC document URLs.
-- [ ] Configure Razorpay live keys and webhook secret; register only `/api/v1/payments/webhook`.
+- [ ] Configure Razorpay live keys; if enabling webhooks, configure the webhook secret and register only `/api/v1/payments/webhook`.
 - [ ] Configure Cloudinary signed uploads and authenticated/private KYC delivery.
 - [ ] Verify KYC documents are masked in API responses and retained according to the PII retention policy.
 - [ ] Confirm production commission, KYC window, and reservation TTL settings.
