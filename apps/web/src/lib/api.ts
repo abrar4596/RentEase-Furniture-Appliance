@@ -1,15 +1,49 @@
 import type { ICity, IPublicProduct } from '@rentease/shared';
 
 const DEFAULT_API_BASE = 'http://localhost:5000/api/v1';
-const configuredApiBase = process.env.NEXT_PUBLIC_API_URL;
-export const API_BASE = (
-  (configuredApiBase ? configuredApiBase.trim() : '') || DEFAULT_API_BASE
-).replace(/\/+$/, '');
+
+export function normalizeApiBase(configuredApiBase: string | undefined): string {
+  const value = configuredApiBase?.trim() || DEFAULT_API_BASE;
+  let url: URL;
+  try {
+    url = new URL(value);
+  } catch {
+    throw new Error('NEXT_PUBLIC_API_URL must be an absolute HTTP or HTTPS URL.');
+  }
+
+  if (url.protocol !== 'http:' && url.protocol !== 'https:') {
+    throw new Error('NEXT_PUBLIC_API_URL must be an absolute HTTP or HTTPS URL.');
+  }
+
+  const basePath = url.pathname
+    .replace(/\/+/g, '/')
+    .replace(/(?:\/api\/v1)+\/?$/i, '')
+    .replace(/\/+$/, '');
+  url.pathname = `${basePath}/api/v1`;
+  url.search = '';
+  url.hash = '';
+
+  return url.toString().replace(/\/$/, '');
+}
+
+export const API_BASE = normalizeApiBase(process.env.NEXT_PUBLIC_API_URL);
+
+function getApiUrl(path: string): string {
+  const trimmedPath = path.trim();
+  const suffixIndex = trimmedPath.search(/[?#]/);
+  const pathname = suffixIndex < 0 ? trimmedPath : trimmedPath.slice(0, suffixIndex);
+  const suffix = suffixIndex < 0 ? '' : trimmedPath.slice(suffixIndex);
+  const endpointPath = pathname
+    .replace(/^\/+/, '')
+    .replace(/^(?:api\/v1\/?)+/i, '')
+    .replace(/\/+/g, '/');
+
+  return endpointPath ? `${API_BASE}/${endpointPath}${suffix}` : `${API_BASE}${suffix}`;
+}
 
 export async function fetchApi(path: string, init?: RequestInit): Promise<Response> {
-  const normalizedPath = path.startsWith('/') ? path : `/${path}`;
   try {
-    return await fetch(`${API_BASE}${normalizedPath}`, init);
+    return await fetch(getApiUrl(path), init);
   } catch (error: unknown) {
     if (error instanceof TypeError) {
       throw new Error(
@@ -47,7 +81,7 @@ const EMPTY_CATALOG: CatalogResult = {
  */
 async function fetchApiData<T>(path: string): Promise<T | null> {
   try {
-    const res = await fetch(`${API_BASE}${path}`, { cache: 'no-store' });
+    const res = await fetch(getApiUrl(path), { cache: 'no-store' });
     if (!res.ok) return null;
     const payload = (await res.json()) as { success: boolean; data: T };
     return payload.success ? payload.data : null;

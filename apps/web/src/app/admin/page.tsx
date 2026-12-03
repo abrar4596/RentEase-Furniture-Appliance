@@ -12,7 +12,7 @@ import {
   IAdminSupportTicket,
 } from '@rentease/shared';
 
-const API_BASE = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000/api/v1';
+import { API_BASE } from '../../lib/api';
 
 export default function AdminConsolePage() {
   return (

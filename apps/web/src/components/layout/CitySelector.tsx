@@ -6,7 +6,7 @@ import { ICity } from '@rentease/shared';
 import { Button, Input, Modal, useToast } from '../ui';
 import { AlertCircle, CheckCircle2, MapPin } from 'lucide-react';
 
-const API_BASE = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000/api/v1';
+import { API_BASE } from '../../lib/api';
 const CITY_COOKIE = 'rentease_city';
 const CITY_LABEL_COOKIE = 'rentease_city_label';
 const COOKIE_MAX_AGE = 60 * 60 * 24 * 180; // 6 months

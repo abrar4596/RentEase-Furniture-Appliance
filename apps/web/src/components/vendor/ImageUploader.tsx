@@ -6,7 +6,7 @@ import { Upload, X, Loader2, Image as ImageIcon } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { useToast } from '../ui/Toast';
 
-const API_BASE = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000/api/v1';
+import { API_BASE } from '../../lib/api';
 
 // Mock/demo affordances (fake Cloudinary responses, sample photos) must never run in production.
 const isDev = process.env.NODE_ENV !== 'production';

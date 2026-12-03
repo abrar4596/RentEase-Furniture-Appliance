@@ -22,6 +22,7 @@ import { Input } from '../ui/Input';
 import { ImageUploader } from './ImageUploader';
 import { useToast } from '../ui/Toast';
 import { Plus, Trash2, AlertCircle } from 'lucide-react';
+import { API_BASE } from '../../lib/api';
 
 interface ProductModalProps {
   isOpen: boolean;
@@ -32,8 +33,6 @@ interface ProductModalProps {
   isApprovedVendor: boolean;
   accessToken: string;
 }
-
-const API_BASE = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000/api/v1';
 
 export function ProductModal({
   isOpen,

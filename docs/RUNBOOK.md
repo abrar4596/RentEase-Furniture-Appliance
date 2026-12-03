@@ -87,3 +87,5 @@ Create a separate Vercel project for the web app with these settings:
 - Build Command: `cd ../.. && npm run build --workspace=@rentease/web`
 
 The web workspace's `prebuild` script compiles `@rentease/shared` before `next build`. The Next.js config also lists the workspace package in `transpilePackages` for Turbopack.
+
+Set the Vercel environment variable `NEXT_PUBLIC_API_URL` to the deployed API origin with the API prefix, for example `https://<api-host>/api/v1` (no trailing slash). The web client also normalizes an origin-only value and removes duplicate `/api/v1` suffixes, but the versioned URL is the recommended setting. Because this variable is embedded in the frontend build, redeploy the Vercel project after changing it.

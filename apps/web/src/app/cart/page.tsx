@@ -18,7 +18,7 @@ import { MapPin, Plus, ShoppingBag, Trash2, Truck } from 'lucide-react';
 import { cn } from '../../lib/utils';
 import { PaymentDismissedError, loadRazorpay, openRazorpayCheckout } from '../../lib/razorpay';
 
-const API_BASE = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000/api/v1';
+import { API_BASE } from '../../lib/api';
 
 const TENURE_OPTIONS = [1, 3, 6, 12] as const;
 const QUANTITY_OPTIONS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10] as const;

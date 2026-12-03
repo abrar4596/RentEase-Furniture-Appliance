@@ -13,7 +13,7 @@ import { useAuth } from '../../context/AuthContext';
 import { BadgeCheck, ShieldCheck, TrendingDown } from 'lucide-react';
 import { cn } from '../../lib/utils';
 
-const API_BASE = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000/api/v1';
+import { API_BASE } from '../../lib/api';
 
 const AVAILABILITY_STYLES: Record<string, string> = {
   [PRODUCT_AVAILABILITIES.IN_STOCK]: 'bg-emerald-50 text-emerald-700',
