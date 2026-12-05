@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import {
@@ -14,12 +14,12 @@ import {
   CardFooter,
   useToast,
 } from '../../components/ui';
-import { useAuth, getRoleRedirectPath } from '../../context/AuthContext';
+import { useAuth } from '../../context/AuthContext';
 import { Lock, Mail, Eye, EyeOff } from 'lucide-react';
 
 export default function LoginPage() {
   const router = useRouter();
-  const { login, googleLogin } = useAuth();
+  const { login, googleLogin, user, isLoading: isAuthLoading } = useAuth();
   const { success, error: toastError } = useToast();
   const isDevGoogleMock = process.env.NODE_ENV !== 'production';
 
@@ -29,15 +29,20 @@ export default function LoginPage() {
   const [isLoading, setIsLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
 
+  useEffect(() => {
+    if (!isAuthLoading && user) {
+      router.replace('/');
+    }
+  }, [isAuthLoading, router, user]);
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMsg('');
     setIsLoading(true);
 
     try {
-      const loggedInUser = await login({ email, password });
+      await login({ email, password });
       success('Logged in successfully!', 'Welcome back');
-      router.push(getRoleRedirectPath(loggedInUser.role));
     } catch (err: unknown) {
       const message = err instanceof Error ? err.message : 'Login failed';
       setErrorMsg(message);
@@ -50,9 +55,8 @@ export default function LoginPage() {
   const handleTestGoogleLogin = async () => {
     setIsLoading(true);
     try {
-      const loggedInUser = await googleLogin('test_google_oauth_token_renter');
+      await googleLogin('test_google_oauth_token_renter');
       success('Logged in via Google!', 'Welcome');
-      router.push(getRoleRedirectPath(loggedInUser.role));
     } catch (err: unknown) {
       const message = err instanceof Error ? err.message : 'Google login failed';
       toastError(message);

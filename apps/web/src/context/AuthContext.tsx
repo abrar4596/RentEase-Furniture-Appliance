@@ -1,20 +1,9 @@
 'use client';
 
-import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
-import { IUser, LoginInput, RegisterInput, USER_ROLES, UserRole } from '@rentease/shared';
+import React, { createContext, useContext, useState, useEffect, useCallback, useRef } from 'react';
+import { IUser, LoginInput, RegisterInput } from '@rentease/shared';
 import { getApiErrorMessage } from '../lib/api-error';
 import { fetchApi } from '../lib/api';
-
-export function getRoleRedirectPath(role: UserRole): string {
-  switch (role) {
-    case USER_ROLES.ADMIN:
-      return '/admin';
-    case USER_ROLES.VENDOR:
-      return '/vendor/dashboard';
-    default:
-      return '/';
-  }
-}
 
 interface AuthContextValue {
   user: IUser | null;
@@ -34,8 +23,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<IUser | null>(null);
   const [accessToken, setAccessToken] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState<boolean>(true);
+  const authMutationVersion = useRef(0);
 
   const refreshSession = useCallback(async (): Promise<boolean> => {
+    const requestVersion = authMutationVersion.current;
+
     try {
       const res = await fetchApi('/auth/refresh', {
         method: 'POST',
@@ -44,6 +36,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       });
 
       if (!res.ok) {
+        if (requestVersion !== authMutationVersion.current) return false;
         setUser(null);
         setAccessToken(null);
         return false;
@@ -51,14 +44,17 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
       const data = await res.json();
       if (data.success && data.data) {
+        if (requestVersion !== authMutationVersion.current) return false;
         setUser(data.data.user);
         setAccessToken(data.data.accessToken);
         return true;
       }
       return false;
     } catch {
-      setUser(null);
-      setAccessToken(null);
+      if (requestVersion === authMutationVersion.current) {
+        setUser(null);
+        setAccessToken(null);
+      }
       return false;
     }
   }, []);
@@ -103,6 +99,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       throw new Error(data.error?.message || 'Login failed. Please check your credentials.');
     }
 
+    authMutationVersion.current += 1;
     setUser(data.data.user);
     setAccessToken(data.data.accessToken);
     return data.data.user as IUser;
@@ -121,6 +118,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       throw new Error(getApiErrorMessage(data, 'Registration failed.'));
     }
 
+    authMutationVersion.current += 1;
     setUser(data.data.user);
     setAccessToken(data.data.accessToken);
     return data.data.user as IUser;
@@ -139,6 +137,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       throw new Error(data.error?.message || 'Google authentication failed.');
     }
 
+    authMutationVersion.current += 1;
     setUser(data.data.user);
     setAccessToken(data.data.accessToken);
     return data.data.user as IUser;
@@ -155,6 +154,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         credentials: 'include',
       });
     } finally {
+      authMutationVersion.current += 1;
       setUser(null);
       setAccessToken(null);
     }
@@ -173,6 +173,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         });
       }
     } finally {
+      authMutationVersion.current += 1;
       setUser(null);
       setAccessToken(null);
     }

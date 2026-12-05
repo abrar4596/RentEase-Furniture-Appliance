@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import {
@@ -14,7 +14,7 @@ import {
   CardFooter,
   useToast,
 } from '../../components/ui';
-import { useAuth, getRoleRedirectPath } from '../../context/AuthContext';
+import { useAuth } from '../../context/AuthContext';
 import { Lock, Mail, User as UserIcon, Phone, Store, UserCheck } from 'lucide-react';
 import { USER_ROLES, normalizeIndianPhoneNumber } from '@rentease/shared';
 import type { RegisterInput } from '@rentease/shared';
@@ -22,7 +22,7 @@ import { getApiErrorMessage } from '../../lib/api-error';
 
 export default function RegisterPage() {
   const router = useRouter();
-  const { register } = useAuth();
+  const { register, user, isLoading: isAuthLoading } = useAuth();
   const { success, error: toastError } = useToast();
 
   const [role, setRole] = useState<RegisterInput['role']>(USER_ROLES.RENTER);
@@ -32,6 +32,12 @@ export default function RegisterPage() {
   const [password, setPassword] = useState('');
   const [isLoading, setIsLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
+
+  useEffect(() => {
+    if (!isAuthLoading && user) {
+      router.replace('/');
+    }
+  }, [isAuthLoading, router, user]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -46,7 +52,7 @@ export default function RegisterPage() {
         password,
         role,
       };
-      const createdUser = await register(input);
+      await register(input);
 
       success(
         role === USER_ROLES.VENDOR
@@ -54,7 +60,6 @@ export default function RegisterPage() {
           : 'Account created successfully!',
         'Welcome to RentEase'
       );
-      router.push(getRoleRedirectPath(createdUser.role));
     } catch (err: unknown) {
       const message = getApiErrorMessage(err, 'Registration failed');
       setErrorMsg(message);
